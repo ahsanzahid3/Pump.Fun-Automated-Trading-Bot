@@ -1,0 +1,7 @@
+# Runtime dependencies for Pump.fun Terminal.
+# Everything else is the Python standard library.
+certifi>=2024.2.2      # TLS trust store for the API/streams
+websockets>=12.0       # market-data and broadcaster sockets
+aiohttp>=3.9           # async HTTP for the bounty/Helius paths
+requests>=2.31         # synchronous HTTP in the execution engine
+solana>=0.30           # wallet confirmation subscriptions

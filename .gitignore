@@ -1,0 +1,26 @@
+# secrets - never commit
+.env
+.env.*
+!.env.example
+data/Helius.txt
+
+# runtime data (recreated by the app)
+data/*.csv
+data/*.log
+data/candles/
+data/*.live.json
+data/seen_socials.json
+storage/*.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# misc
+*.log
+.DS_Store
+Thumbs.db
+data/*.txt

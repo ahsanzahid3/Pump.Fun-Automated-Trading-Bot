@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pump.fun Monitor</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='28' font-size='28'>📈</text></svg>">
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="layout">
+
+        <!-- ─── Main Area ─── -->
+        <div class="main-area">
+            <header>
+                <div class="header-left">
+                    <h1>Pump<span class="dot">.</span>fun <span class="term">Terminal</span></h1>
+                    <div class="live-badge">● LIVE</div>
+                    <div id="mode-badge" class="mode-badge mode-monitor">● MONITOR</div>
+                </div>
+                <div class="header-right">
+                    <div id="mode-switch" class="mode-switch" title="Monitor: watch only · Manual: you trade · Execute: strategy trades">
+                        <button data-mode="monitor" class="mode-switch-btn active">Monitor</button>
+                        <button data-mode="manual" class="mode-switch-btn">Manual</button>
+                        <button data-mode="execute" class="mode-switch-btn">Execute</button>
+                    </div>
+                    <div class="stats">
+                        <div class="stat-box">
+                            <span class="stat-label">Active</span>
+                            <span id="active-tokens-count" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Removed</span>
+                            <span id="blacklisted-count" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">In View</span>
+                            <span id="inview-count" class="stat-value">0</span>
+                        </div>
+                    </div>
+                    <button id="export-csv" class="export-btn" title="Download all token history as CSV">↓ Export CSV</button>
+                    <button id="reset-data" class="reset-btn" title="Clear all session data and start fresh">↺ Reset</button>
+                </div>
+            </header>
+
+            <!-- Collapsible Settings Panel -->
+            <div class="settings-panel">
+                <button id="toggle-settings-btn" class="toggle-settings-btn">
+                    ⚙️ Dashboard &amp; Trade Settings <span class="arrow">▼</span>
+                </button>
+                <div id="settings-content" class="settings-content collapsed">
+
+                    <!-- ── Monitor / Pruning ── -->
+                    <div class="settings-section-label">Monitor &amp; Pruning</div>
+                    <div class="settings-grid">
+                        <div class="settings-group">
+                            <label for="prune-drop-threshold-input">Price Drop Threshold (USD)</label>
+                            <input type="number" id="prune-drop-threshold-input" value="2400" min="0" step="100">
+                            <span class="field-desc">Price drops below this start a timer. Default $2,400.</span>
+                        </div>
+                        <div class="settings-group">
+                            <label for="prune-drop-timeout-input">Price Drop Timeout (Seconds)</label>
+                            <input type="number" id="prune-drop-timeout-input" value="5" min="1" step="1">
+                            <span class="field-desc">Seconds below threshold before removing token. Default 5s.</span>
+                        </div>
+                        <div class="settings-group">
+                            <label for="prune-5k-timeout-input">Under $5k Timeout (Seconds)</label>
+                            <input type="number" id="prune-5k-timeout-input" value="120" min="10" step="5">
+                            <span class="field-desc">Seconds below $5k before removing token. Default 120s (2m).</span>
+                        </div>
+                    </div>
+
+                    <!-- ── Execution Mode ── -->
+                    <div class="settings-section-label" style="margin-top:1rem;">Execution Mode</div>
+                    <div class="settings-grid">
+                        <div class="settings-group">
+                            <label for="exec-entry-mc-input">Entry Market Cap (USD)</label>
+                            <input type="number" id="exec-entry-mc-input" value="25000" min="1000" step="500">
+                            <span class="field-desc">Market cap that triggers the auto-buy. Default $25,000.</span>
+                        </div>
+                        <div class="settings-group">
+                            <label for="exec-stop-loss-input">Trailing Stop Loss (%)</label>
+                            <input type="number" id="exec-stop-loss-input" value="30" min="1" max="99" step="1">
+                            <span class="field-desc">Trailing stop loss % from peak. Default 30%. BE button locks floor at entry MC.</span>
+                        </div>
+                        <div class="settings-group">
+                            <label for="exec-target-mc-input">Exit Market Cap (USD) <span class="field-optional">(0 = trailing stop only)</span></label>
+                            <input type="number" id="exec-target-mc-input" value="35000" min="0" step="500">
+                            <span class="field-desc">Target sell market cap. Set 0 to close via trailing stop only.</span>
+                        </div>
+                        <div class="settings-group">
+                            <label for="exec-profit-pct-input">Target Profit % <span class="field-optional">(0 = disabled)</span></label>
+                            <input type="number" id="exec-profit-pct-input" value="0" min="0" max="10000" step="5">
+                            <span class="field-desc">Exit position at X% gain from real entry MC. 0 = disabled. Whichever threshold (MC target or profit %) hits first exits.</span>
+                        </div>
+                        <div class="settings-group">
+                            <label for="exec-trail-after-tp-input">Trail After TP % <span class="field-optional">(0 = disabled)</span></label>
+                            <input type="number" id="exec-trail-after-tp-input" value="0" min="0" max="99" step="1">
+                            <span class="field-desc">When > 0, reaching the profit % above activates a trailing stop at this % from peak instead of exiting. E.g. TP=100%, trail=20% means you ride profits but exit if it drops 20% from the peak reached after TP.</span>
+                        </div>
+                    <div class="settings-group">
+                        <label for="exec-buy-delay-input">Buy Delay (Seconds) <span class="field-optional">(0 = instant)</span></label>
+                        <input type="number" id="exec-buy-delay-input" value="0" min="0" max="300" step="1">
+                        <span class="field-desc">Wait this many seconds before executing a buy. During the delay the PumpPortal connection is pre-warmed so the buy goes through instantly. After the delay, the price is re-checked against Entry MC — only buys if still above. Helps avoid buying into quick rugs. Default 0 (instant).</span>
+                    </div>
+                    </div>
+
+                    <!-- ── Social Link Requirement ── -->
+                    <div class="settings-section-label" style="margin-top:1rem;">Social Link Filter</div>
+                    <div class="settings-grid">
+                        <div class="settings-group">
+                            <label for="social-requirement-select">Social Requirement</label>
+                            <select id="social-requirement-select" style="background:#1e293b;color:white;border:1px solid #334155;padding:0.5rem;border-radius:6px;width:100%;">
+                                <option value="any">Any (website OR twitter)</option>
+                                <option value="website_only">Website Required</option>
+                                <option value="twitter_only">Twitter Required</option>
+                                <option value="both">Both Website AND Twitter</option>
+                                <option value="bare_website">Bare Domain Website Only</option>
+                            </select>
+                            <span class="field-desc">What social links must be present before a token passes the metadata filter. Changes take effect on the next token, not retroactively.</span>
+                        </div>
+                    </div>
+
+                    <!-- ── Trade Size ── -->
+                    <div class="settings-section-label" style="margin-top:1rem;">Trade Size</div>
+                    <div class="settings-grid">
+                        <div class="settings-group">
+                            <label for="exec-buy-amount-input">Buy Amount (SOL) <span class="field-optional">per trade</span></label>
+                            <input type="number" id="exec-buy-amount-input" value="0.007" min="0.001" max="10" step="0.001">
+                            <span class="field-desc">SOL to spend per buy. Default 0.007 SOL.</span>
+                        </div>
+                    </div>
+
+                    <div class="settings-actions">
+                        <button id="save-settings-btn" class="save-settings-btn">Apply Settings</button>
+                        <button id="reset-settings-btn" class="reset-settings-btn">Reset Defaults</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="new-tokens">New Tokens</button>
+                <button class="tab-btn" data-tab="profitability-meters">📈 Profitability Meters (8×)</button>
+                <button class="tab-btn" data-tab="removed-tokens">🗑 Removed</button>
+            </div>
+
+            <!-- ─── Filter Bar ─── -->
+            <div class="filter-bar">
+                <div class="mode-toggle">
+                    <span class="mode-label">Filter by</span>
+                    <button class="mode-btn active" data-mode="current">Current Price</button>
+                    <button class="mode-btn" data-mode="ath">ATH</button>
+                </div>
+                <div class="filter-ranges">
+                    <button class="filter-btn" data-range="0" style="--fc:#ef4444">Under $3k</button>
+                    <button class="filter-btn" data-range="1" style="--fc:#f97316">$3k–$6k</button>
+                    <button class="filter-btn" data-range="2" style="--fc:#eab308">$6k–$10k</button>
+                    <button class="filter-btn" data-range="3" style="--fc:#22c55e">$10k–$20k</button>
+                    <button class="filter-btn" data-range="4" style="--fc:#06b6d4">$20k–$25k</button>
+                    <button class="filter-btn" data-range="5" style="--fc:#3b82f6">$25k–$35k</button>
+                    <button class="filter-btn" data-range="6" style="--fc:#a78bfa">$35k+</button>
+                </div>
+                <button id="clear-filters" class="clear-btn">✕ Clear</button>
+            </div>
+
+            <main>
+                <div id="new-tokens" class="tab-content active">
+                    <div class="table-header">
+                        <div class="col">Symbol</div>
+                        <div class="col col-dev">Dev Share</div>
+                        <div class="col">Bundlers</div>
+                        <div class="col">Timer</div>
+                        <div class="col">Price</div>
+                        <div class="col">ATH</div>
+                        <div class="col">Δ</div>
+                        <div class="col">Mint Address</div>
+                        <div class="col col-action">Action</div>
+                    </div>
+                    <div id="new-tokens-list" class="token-list"></div>
+                </div>
+
+                <!-- ─── Profitability Meters Tab ─── -->
+                <div id="profitability-meters" class="tab-content">
+                    <div class="meters-header">
+                        <div>
+                            <h2>Profitability Meters</h2>
+                            <p>8 configurable strategies. Set Entry and Exit market caps (in $k) — stats update live using the same timeframe as the sidebar.</p>
+                        </div>
+                        <div class="meters-header-right">
+                            <div class="profit-timeframes meters-tf">
+                                <button class="tf-btn active" data-tf="1">1H</button>
+                                <button class="tf-btn" data-tf="6">6H</button>
+                                <button class="tf-btn" data-tf="12">12H</button>
+                                <button class="tf-btn" data-tf="24">24H</button>
+                            </div>
+                            <button id="reset-all-meters-btn" class="reset-settings-btn">Reset All</button>
+                        </div>
+                    </div>
+                    <div id="meters-grid" class="meters-grid">
+                        <!-- Rendered by app.js -->
+                    </div>
+                </div>
+
+                <!-- ─── Removed Tokens Tab ─── -->
+                <div id="removed-tokens" class="tab-content">
+                    <div class="table-header">
+                        <div class="col">Symbol</div>
+                        <div class="col">Final MC</div>
+                        <div class="col">Peak ATH</div>
+                        <div class="col">Reason</div>
+                        <div class="col">Removed At</div>
+                        <div class="col">Mint Address</div>
+                    </div>
+                    <div id="removed-tokens-list" class="token-list">
+                        <div class="token-row"><div class="col" style="grid-column:1/-1;text-align:center;color:#64748b;padding:2rem;">Loading removed tokens...</div></div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Console Log -->
+            <div class="console-section">
+                <div class="sidebar-header">
+                    <h2>Console Log</h2>
+                    <button id="clear-console" class="clear-console-btn" title="Clear console log">Clear</button>
+                </div>
+                <div id="console-log" class="console-log">
+                    <div class="console-line line-info">[System] Console initialized.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ─── Token Detail (opens on row click) ─── -->
+        <section id="token-detail" class="token-detail" hidden>
+            <div id="detail-tabs" class="detail-tabs"></div>
+            <div class="detail-head">
+                <div class="detail-title">
+                    <h2 id="detail-symbol">—</h2>
+                    <span id="detail-mint" class="detail-mint mono">—</span>
+                </div>
+                <button id="detail-close" class="detail-close" title="Close (Esc)">✕</button>
+            </div>
+
+            <div class="detail-chart-wrap">
+                <div class="detail-tools">
+                    <div id="detail-tfs" class="detail-tfs">
+                        <button class="tf-btn" data-sec="15">15s</button>
+                        <button class="tf-btn" data-sec="30">30s</button>
+                        <button class="tf-btn active" data-sec="60">1m</button>
+                        <button class="tf-btn" data-sec="300">5m</button>
+                        <button class="tf-btn" data-sec="900">15m</button>
+                        <button class="tf-btn" data-sec="3600">1h</button>
+                        <button class="tf-btn" data-sec="14400">4h</button>
+                        <button class="tf-btn" data-sec="86400">1D</button>
+                    </div>
+                    <div class="detail-actions">
+                        <button id="detail-orders" class="pill-btn order-btn" title="Drag the grip onto the chart to set a buy level, or click to open the order ticket"><svg class="drag-grip" viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><circle cx="3" cy="3" r="1.35"/><circle cx="7" cy="3" r="1.35"/><circle cx="3" cy="8" r="1.35"/><circle cx="7" cy="8" r="1.35"/><circle cx="3" cy="13" r="1.35"/><circle cx="7" cy="13" r="1.35"/></svg><span class="order-label">+ ORDER</span></button>
+                        <button id="detail-mode" class="pill-btn" title="Switch between market cap and price">MCap</button>
+                        <button id="detail-currency" class="pill-btn" title="Switch currency">USD</button>
+                        <span class="tool-sep"></span>
+                        <button id="detail-zoom-out" class="icon-btn" title="Zoom out">−</button>
+                        <button id="detail-zoom-in" class="icon-btn" title="Zoom in">+</button>
+                        <button id="detail-reset" class="icon-btn" title="Reset view">⟲</button>
+                        <button id="detail-fullscreen" class="icon-btn" title="Fullscreen">⛶</button>
+                        <button id="detail-shot" class="icon-btn" title="Save PNG">⤓</button>
+                    </div>
+                </div>
+                <div id="detail-legend" class="detail-legend">—</div>
+                <div class="detail-chart-row">
+                    <div id="draw-bar"></div>
+                    <div id="detail-chart" class="detail-chart"></div>
+                    <div id="draw-hint"></div>
+                </div>
+                <div class="detail-chart-meta">
+                    <span>candles · volume</span>
+                    <span><b id="detail-bars">0</b> bars</span>
+                    <span id="detail-orders-info" class="detail-orders-info"></span>
+                    <span class="tz-wrap">timezone
+                        <select id="detail-tz" class="tz-select" title="Time axis timezone"></select>
+                    </span>
+                </div>
+            </div>
+
+            <div id="detail-info" class="detail-info"></div>
+        </section>
+
+        <!-- ─── Sidebar ─── -->
+        <aside class="sidebar">
+
+            <!-- Price Ranges -->
+            <div class="sidebar-header">
+                <h2>Price Ranges</h2>
+                <span class="sidebar-subtitle" id="sidebar-mode-label">by Current Price</span>
+            </div>
+            <div id="range-buckets" class="range-buckets"></div>
+
+            <div class="sidebar-divider"></div>
+
+            <!-- ─── Wallet Tracker ─── -->
+            <div class="wallet-section">
+                <div class="wallet-header">
+                    <h2>Wallet</h2>
+                    <span class="wallet-addr" title="28qabwtqYugBcYf55Mr14x991ixW1CXmWWna8zZ4n9NB">
+                        28qa…9NB
+                    </span>
+                </div>
+
+                <div class="wallet-balance-grid">
+                    <div class="wallet-stat">
+                        <span class="wallet-stat-label">Balance</span>
+                        <span class="wallet-stat-value" id="wallet-sol">—</span>
+                    </div>
+                    <div class="wallet-stat">
+                        <span class="wallet-stat-label">USD Value</span>
+                        <span class="wallet-stat-value" id="wallet-usd">—</span>
+                    </div>
+                </div>
+
+                <div class="wallet-price-row">
+                    <span id="wallet-price" class="wallet-price-label">SOL $—</span>
+                </div>
+
+                <div class="wallet-pnl-section">
+                    <span class="wallet-stat-label">Session PnL (est.)</span>
+                    <div id="wallet-pnl" class="wallet-pnl-value pnl-neutral">—</div>
+                </div>
+
+                <div class="wallet-positions-section">
+                    <div class="wallet-positions-header">
+                        <span class="wallet-stat-label">Open Positions</span>
+                        <button id="panic-sell-all-btn" class="panic-sell-all-btn" title="Panic sell all open positions immediately!">Panic Sell All</button>
+                    </div>
+                    <div id="wallet-positions">
+                        <div class="wallet-no-pos">No open positions</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-divider"></div>
+
+            <!-- Profitability Meter -->
+            <div class="profit-section">
+                <div class="profit-header">
+                    <h2>Profitability</h2>
+                    <span class="profit-strategy" id="sidebar-profit-strategy">Buy $25k → Sell $35k</span>
+                </div>
+                <div class="profit-timeframes">
+                    <button class="tf-btn active" data-tf="1">1H</button>
+                    <button class="tf-btn" data-tf="6">6H</button>
+                    <button class="tf-btn" data-tf="12">12H</button>
+                    <button class="tf-btn" data-tf="24">24H</button>
+                </div>
+                <div class="profit-stats">
+                    <div class="profit-stat">
+                        <span class="ps-label" id="p-entered-label">Hit Entry</span>
+                        <span class="ps-value" id="p-entered">—</span>
+                    </div>
+                    <div class="profit-stat">
+                        <span class="ps-label" id="p-wins-label">Hit Exit</span>
+                        <span class="ps-value ps-win" id="p-wins">—</span>
+                    </div>
+                    <div class="profit-stat">
+                        <span class="ps-label">Win Rate</span>
+                        <span class="ps-value" id="p-winrate">—</span>
+                    </div>
+                    <div class="profit-stat">
+                        <span class="ps-label">Avg. Time</span>
+                        <span class="ps-value" id="p-avgtime">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Winners / Losers List -->
+            <div class="sidebar-divider"></div>
+            <div class="wl-section">
+                <div class="wl-header">
+                    <h2>Winners &amp; Losers</h2>
+                    <div class="wl-header-right">
+                        <span class="wl-subtitle" id="wl-subtitle">Last 1H</span>
+                        <button id="export-wl" class="wl-export-btn" title="Export all winners &amp; losers as CSV">↓ CSV</button>
+                    </div>
+                </div>
+                <div id="wl-list" class="wl-list">
+                    <div class="wl-empty">No trades yet in this window.</div>
+                </div>
+            </div>
+
+            <!-- Time Slot Breakdown -->
+            <div class="sidebar-divider"></div>
+            <div class="timeslots-section">
+                <div class="sidebar-header">
+                    <h2>Time Slots</h2>
+                    <span class="sidebar-subtitle">UTC+5</span>
+                </div>
+                <div class="ts-table-header">
+                    <span class="ts-col ts-slot-label">Slot</span>
+                    <span class="ts-col ts-wins">W</span>
+                    <span class="ts-col ts-losses">L</span>
+                    <span class="ts-col ts-rate">Rate</span>
+                </div>
+                <div id="time-slots-list" class="ts-list"></div>
+            </div>
+
+        </aside>
+    </div>
+    <script>
+        // If the module graph fails to boot (a dropped connection during a cold
+        // load), reload once or twice instead of leaving a dead dashboard.
+        window.__booted = false;
+        setTimeout(function () {
+            if (window.__booted) return;
+            var n = Number(sessionStorage.getItem("pf-boot-retries") || 0);
+            if (n >= 3) return;
+            sessionStorage.setItem("pf-boot-retries", String(n + 1));
+            location.reload();
+        }, 8000);
+    </script>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
